@@ -1,0 +1,6 @@
+export const IWIS_NOTIFICATIONS_URL='https://api-iwis.pcd.go.th/notifications/search?page=1&limit=10';
+export type IwisNotification={id:string;stationId:string|null;stationName:string;title:string;message:string;createdAt:string;sourceUrl:string};
+export function parseIwisNotifications(payload:any,stations:any[]=[]):IwisNotification[]{
+ if(payload?.status!==true||!Array.isArray(payload?.result?.data))throw Error('Unexpected IWIS notification schema');
+ const seen=new Set<string>();return payload.result.data.map((n:any)=>{if(typeof n.notification_uuid!=='string'||typeof n.created_at!=='string'||!Number.isFinite(Date.parse(n.created_at))||typeof n.message!=='string')throw Error('Invalid IWIS notification');const station=stations.find(s=>s.mst_station?.STATION_UUID===n.station_uuid);return {id:n.notification_uuid,stationId:station?`iwis:${station.station_code}`:null,stationName:typeof n.station_name==='string'?n.station_name:'ไม่ระบุสถานี',title:typeof n.title==='string'?n.title:'รายการจาก IWIS',message:n.message,createdAt:n.created_at,sourceUrl:'https://iwis.pcd.go.th/auto-dashboard'} as IwisNotification}).filter((n:IwisNotification)=>{if(seen.has(n.id))return false;seen.add(n.id);return true});
+}

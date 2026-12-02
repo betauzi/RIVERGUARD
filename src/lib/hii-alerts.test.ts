@@ -1,5 +1,6 @@
 import {expect,it} from 'vitest';import {hiiLevelAlerts} from './hii-alerts';import type {MapStation} from './monitoring-types';
 const s:MapStation={id:'hii:TEST_ONLY',name:'Fixture',river:'Fixture',province:'Fixture',latitude:null,longitude:null,source:'TEST',sourceUrl:'https://example.org',kind:'hydrology',severity:'unknown',observedAt:new Date().toISOString(),values:[{parameter:'ระดับน้ำ',raw:'10',value:10,unit:'m'}]};
+it('never uses newer rain time to freshen old water-level measurement',()=>{const old='2025-01-01T00:00:00Z';const station={...s,observedAt:new Date().toISOString(),values:[{...s.values[0],observedAt:old}]};expect(hiiLevelAlerts(station,[{value:1,label:'ระดับที่ 1 เฝ้าระวัง'}])).toEqual([])});
 it('ignores riverbed even when crossed',()=>expect(hiiLevelAlerts(s,[{value:9,label:'ระดับท้องน้ำ'}])).toEqual([]));
 it('crossing watch threshold produces warning and source basis',()=>{const a=hiiLevelAlerts(s,[{value:10,label:'ระดับที่ 1 เฝ้าระวัง'}])[0];expect(a.severity).toBe('warning');expect(a.basis).toContain('warningCriteria.TEST_ONLY')});
 it('selects highest crossed station criterion',()=>{expect(hiiLevelAlerts(s,[{value:8,label:'ระดับที่ 1 เฝ้าระวัง'},{value:9,label:'ระดับที่ 2 เสี่ยงสูง'},{value:11,label:'ระดับตลิ่งต่ำสุด'}])[0].severity).toBe('critical')});

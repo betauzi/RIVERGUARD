@@ -1,0 +1,2 @@
+import {expect,it} from 'vitest';import {observedSeries} from './hii';
+it('never presents forecast or satellite rain as station observations',()=>{const names=['ฝนสถานี','ระดับน้ำ','ฝนคาดการณ์ (เฉลี่ยลุ่มน้ำ)','คาดการณ์ (ML)','ฝน GSMaP (เฉลี่ยลุ่มน้ำ)','ฝนสถานี (เฉลี่ยลุ่มน้ำ)'];const rows=names.map(title=>({title,unit:'m',type:'level',data:[]}));expect(observedSeries(rows).map(x=>x.title)).toEqual(['ฝนสถานี','ระดับน้ำ','ฝนสถานี (เฉลี่ยลุ่มน้ำ)'])});

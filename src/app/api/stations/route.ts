@@ -1,0 +1,2 @@
+import {NextResponse} from 'next/server';import {getDataset} from '@/lib/zenodo';
+export async function GET(){try{const d=await getDataset();const riverNames=[...new Set(d.stations.map(s=>String(s.river||s.river_name||'')).filter(Boolean))];return NextResponse.json({rivers:riverNames,stations:d.stations,source:d.recordUrl,syncedAt:d.syncedAt},{headers:{'Cache-Control':'public, s-maxage=600, stale-while-revalidate=3600'}});}catch(e){return NextResponse.json({error:'ไม่สามารถโหลดข้อมูลสถานีได้'},{status:502});}}

@@ -1,0 +1,1 @@
+import {NextResponse} from 'next/server';export async function GET(req:Request){if(!process.env.ADMIN_TOKEN||req.headers.get('authorization')!==`Bearer ${process.env.ADMIN_TOKEN}`)return NextResponse.json({error:'Unauthorized'},{status:401});return NextResponse.json({logs:[],note:'Sync history is process-local until Supabase is configured'});}

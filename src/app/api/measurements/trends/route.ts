@@ -1,0 +1,2 @@
+import {NextResponse} from 'next/server';import {getDataset} from '@/lib/zenodo';
+export async function GET(req:Request){const station=new URL(req.url).searchParams.get('station');try{const d=await getDataset();const data=d.measurements.filter(m=>(!station||m.station===station)&&m.matrix==='surface_water');return NextResponse.json({data,source:d.recordUrl});}catch(e){return NextResponse.json({error:'ไม่สามารถโหลดแนวโน้มได้'},{status:502});}}

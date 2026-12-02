@@ -1,0 +1,2 @@
+import {NextResponse} from 'next/server';import {getDataset} from '@/lib/zenodo';
+export async function GET(){try{const d=await getDataset();return NextResponse.json({title:d.title,doi:d.doi,version:d.version,license:d.license,published:d.published,compiler:d.compiler,syncedAt:d.syncedAt,files:d.files.map(f=>f.key),measurementCount:d.measurements.length,stationCount:d.stations.length,rounds:d.rounds.length});}catch(e){return NextResponse.json({error:'ไม่สามารถเข้าถึงแหล่งข้อมูล Zenodo ได้',detail:e instanceof Error?e.message:'unknown'}, {status:502});}}

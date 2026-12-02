@@ -1,0 +1,2 @@
+import {NextResponse} from 'next/server';import {getDataset} from '@/lib/zenodo';
+export async function GET(){try{const d=await getDataset();const items=d.measurements.filter(m=>m.matrix==='surface_water').sort((a,b)=>b.date.localeCompare(a.date));const seen=new Set<string>();const latest=items.filter(m=>{const k=`${m.station}:${m.parameter}`;if(seen.has(k))return false;seen.add(k);return true;});return NextResponse.json({data:latest,source:d.recordUrl,syncedAt:d.syncedAt});}catch(e){return NextResponse.json({error:'ไม่มีผลตรวจล่าสุดให้แสดง'},{status:502});}}

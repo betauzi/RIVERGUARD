@@ -1,0 +1,2 @@
+import {NextResponse} from 'next/server';import {fetchZenodo,setDataset} from '@/lib/zenodo';
+export async function GET(req:Request){const secret=process.env.CRON_SECRET;if(!secret||req.headers.get('authorization')!==`Bearer ${secret}`)return NextResponse.json({error:'Unauthorized'},{status:401});try{const d=await fetchZenodo();setDataset(d);return NextResponse.json({status:'ok',syncedAt:d.syncedAt,measurementCount:d.measurements.length});}catch(e){return NextResponse.json({status:'failed',error:e instanceof Error?e.message:'sync failed'},{status:502});}}

@@ -1,0 +1,36 @@
+# Dependencies and build output
+node_modules/
+.next/
+out/
+dist/
+.vercel/
+*.tsbuildinfo
+
+# Local credentials (keep only the template)
+.env*
+!.env.example
+*.pem
+*.key
+
+# Local monitoring snapshots and scheduler state
+.riverguard/
+
+# Generated test artifacts
+artifacts/
+playwright-report/
+test-results/
+coverage/
+/qa-*.png
+/map-national-*.png
+/map-sai-*.png
+/country-only-*.png
+/country-sai-*.png
+
+# Runtime logs and OS/editor files
+*.log
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

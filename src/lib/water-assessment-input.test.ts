@@ -1,0 +1,3 @@
+import {expect,it,vi} from 'vitest';vi.mock('server-only',()=>({}));
+import {parseAssessmentQuery} from './water-assessment-input';
+it('requires either explicit coordinates or known lab station shape, never both or missing',()=>{expect(parseAssessmentQuery({latitude:'20.4',longitude:'99.8',purpose:'drinking'})).toEqual({latitude:20.4,longitude:99.8,purpose:'drinking'});for(const bad of [{},{latitude:'NaN',longitude:'99'},{latitude:'91',longitude:'99'},{latitude:'',longitude:''},{station:'../../foo'},{station:'KK01',latitude:'20',longitude:'99'},{latitude:'20',longitude:'99',purpose:'safe'},{latitude:'20',longitude:'99',url:'http://localhost'}])expect(()=>parseAssessmentQuery(bad)).toThrow()});

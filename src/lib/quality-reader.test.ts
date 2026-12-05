@@ -1,0 +1,4 @@
+import {expect,it,vi} from 'vitest';vi.mock('server-only',()=>({}));
+import {createQualityReader} from './quality-reader';
+it('fetches real adapter once per TTL, marks failures and preserves old timestamp',async()=>{let now=1000;let fail=false;let calls=0;const reader=createQualityReader(async()=>{calls++;if(fail)throw Error('outage');return {result:{data:[{station_code:'TEST',station_name:'TEST ONLY',measure_date:'02/12/2569',measure_time:'12:00:00',water_quality_summary:[]}]}}},()=>now);const a=await reader();expect(a.stations).toHaveLength(1);await reader();expect(calls).toBe(1);now+=61000;fail=true;const b=await reader();expect(b.sources[0].status).toBe('failed');expect(b.stations[0].observedAt).toBe(a.stations[0].observedAt)});
+it('does not turn malformed upstream into successful empty data',async()=>{const read=createQualityReader(async()=>({garbage:true}));const d=await read();expect(d.sources[0].status).toBe('failed');expect(d.stations).toEqual([])});

@@ -1,0 +1,13 @@
+import {describe,it,expect} from 'vitest';
+import {normalizeThaiwater,parseObservedAt} from './thaiwater-normalize';
+const now='2026-12-05T14:00:00.000Z';
+describe('ThaiWater real-schema normalization',()=>{
+ it('preserves zero but omits missing values and normalizes Thai time to UTC',()=>{const d=normalizeThaiwater({data:{result:'OK',data:[{waterquality_id:140,waterquality_datetime:'2026-12-05 20:20',waterquality_do:0,waterquality_ph:null,waterquality_station:{waterquality_station_name:{th:'test fixture'},waterquality_station_lat:14.45,waterquality_station_long:100.46}}]}},'v3','quality',now);expect(d.stations[0].sourceStationId).toBe('v3:quality:140');expect(d.observations).toHaveLength(1);expect(d.observations[0]).toMatchObject({value:0,parameter:'do',unit:'mg/L',observedAt:'2026-12-05T13:20:00.000Z',receivedAt:now});});
+ it('uses current station identity, GeoJSON coordinates, and actual waterlevel/discharge fields',()=>{
+ const feature={type:'Feature',geometry:{type:'Point',coordinates:[100.79468,13.7407]},properties:{id:'1978',waterlevelDatetime:'2026-12-05T20:40:00+07:00',waterlevelMsl:-0.331,waterlevelDischarge:12.5,riverName:'แม่น้ำ',station:{id:1109,station:'fixture'},geoCode:{province:'กรุงเทพมหานคร',district:'ลาดกระบัง'}}};
+ const d=normalizeThaiwater({data:{10:{type:'FeatureCollection',features:[feature,feature]}}},'v2','discharge',now);expect(d.stations).toHaveLength(1);expect(d.stations[0]).toMatchObject({sourceStationId:'v2:hydrology:1109',latitude:13.7407,longitude:100.79468});expect(d.observations).toHaveLength(2);expect(d.observations.find(o=>o.parameter==='water_level')).toMatchObject({value:-0.331,qualityFlag:null});expect(d.observations.find(o=>o.parameter==='discharge')?.unit).toBe('m³/s');
+ });
+ it('does not convert basin names to river names and rejects invalid dates',()=>{expect(parseObservedAt('2026-02-30 10:00')).toBeNull();const d=normalizeThaiwater({data:{10:{type:'FeatureCollection',features:[{geometry:{type:'Point',coordinates:[100,14]},properties:{measureAt:'2026-12-05T20:00:00+07:00',measureDo:2,station:{id:1,station:'fixture'},basin:{basin:'ลุ่มน้ำเจ้าพระยา'}}}]}}},'v2','quality',now);expect(d.stations[0].river).toBe('');});
+ it('rejects malformed successful envelopes',()=>{expect(()=>normalizeThaiwater({data:[]},'v3','quality',now)).toThrow('schema');});
+ it('does not invent coordinates or timestamps',()=>{const d=normalizeThaiwater({data:{result:'OK',data:[{waterquality_id:1,waterquality_station:{waterquality_station_name:{th:'fixture'}},waterquality_do:3}]}},'v3','quality',now);expect(d.stations[0].latitude).toBeNull();expect(d.observations).toEqual([]);expect(d.stations[0].lastObservedAt).toBeNull();});
+});

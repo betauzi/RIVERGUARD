@@ -1,0 +1,3 @@
+import {it,expect} from 'vitest';import {parseWaterStationId} from './thaiwater-station-id';
+it('accepts real raw or URL-encoded station IDs at a page boundary',()=>{expect(parseWaterStationId('thaiwater%3Av2%3Aquality%3A10208')).toBe('thaiwater:v2:quality:10208');expect(parseWaterStationId('thaiwater:v2:hydrology:1109')).toBe('thaiwater:v2:hydrology:1109')});
+it('rejects malformed escapes, traversal, double encoding, and unknown identity formats',()=>{for(const s of ['%ZZ','../thaiwater:v2:quality:1','thaiwater%253Av2%253Aquality%253A1','thaiwater:v2:quality:1%2Fmore','invented:station'])expect(parseWaterStationId(s)).toBeNull()});

@@ -1,0 +1,6 @@
+import {it,expect,vi} from 'vitest';vi.mock('server-only',()=>({}));
+const history=vi.hoisted(()=>vi.fn());vi.mock('./thaiwater-history',()=>({getWaterHistory:history}));
+vi.mock('./thaiwater-service',()=>({databaseHistory:vi.fn(async()=>[]),WATER_LIMITATIONS:[]}));vi.mock('./thaiwater-db',()=>({databaseConfigured:()=>false,saveWaterSnapshot:vi.fn()}));
+import {waterLatestResponse,waterHistoryResponse} from './thaiwater-http';
+it('returns budget 429, shared-storage 503, and operational errors 503 rather than invalid-input 400',async()=>{const req=new Request('http://local/api/water-quality/history?station_id=thaiwater:v2:quality:42&parameter=do');for(const status of [429,503] as const){history.mockResolvedValueOnce({status:'unavailable',httpStatus:status,error:'ThaiWater budget unavailable'});expect((await waterHistoryResponse(req)).status).toBe(status);}history.mockRejectedValueOnce(Error('operational failure'));expect((await waterHistoryResponse(req)).status).toBe(503)});
+it('rejects invalid filters before upstream access and rejects duplicated params',async()=>{expect((await waterLatestResponse(new Request('http://local/api/water-quality?parameter=not-real'))).status).toBe(400);expect((await waterHistoryResponse(new Request('http://local/api/water-quality/history?limit=5&limit=6'))).status).toBe(400);});

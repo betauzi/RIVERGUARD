@@ -1,5 +1,7 @@
 # ThaiWater quality adapter
 
+> For the current full integration, shared request budget, migration runner and deployment requirements, see [thaiwater-implementation.md](thaiwater-implementation.md). This note describes the earlier adapter/persistence phase.
+
 RIVERGUARD reads `https://api-v3.thaiwater.net/api/v1/thaiwater30/provinces/waterquality?data_limit=200`, associated with https://www.thaiwater.net/en/map/basic/water-quality/overall/0.
 
 - National request, not `province_code=57`: the Chiang Rai query returned an empty list during verification. The national API returned 82 rows with mapped station coordinates during local runtime verification; counts can change.

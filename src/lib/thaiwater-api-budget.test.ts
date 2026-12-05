@@ -1,11 +1,17 @@
-import {readFile} from 'node:fs/promises';
-import {PGlite} from '@electric-sql/pglite';
 import {afterEach,expect,it,vi} from 'vitest';
 vi.mock('server-only',()=>({}));
-const state=vi.hoisted(()=>({db:null as PGlite|null,broken:false}));
-vi.mock('pg',()=>({Pool:class {async query(sql:string,values?:unknown[]){if(state.broken)throw Error('secret=never-expose');return state.db!.query(sql,values)} on(){} async end(){}}}));
 import {acquireThaiwaterBudget,ThaiwaterBudgetError} from './thaiwater-api-budget';
-afterEach(()=>{vi.unstubAllEnvs();state.broken=false});
-it('fails closed without shared storage and disallows single-instance bypass on Vercel',async()=>{vi.stubEnv('DATABASE_URL','');vi.stubEnv('THAIWATER_SINGLE_INSTANCE','');await expect(acquireThaiwaterBudget()).rejects.toMatchObject({status:503});vi.stubEnv('THAIWATER_SINGLE_INSTANCE','true');vi.stubEnv('VERCEL','1');await expect(acquireThaiwaterBudget()).rejects.toMatchObject({status:503});});
-it('uses one process-wide bucket with boundary and window reset only in explicit local mode',async()=>{vi.stubEnv('DATABASE_URL','');vi.stubEnv('VERCEL',undefined);vi.stubEnv('THAIWATER_SINGLE_INSTANCE','true');vi.stubEnv('THAIWATER_UPSTREAM_HOURLY_BUDGET','2');await acquireThaiwaterBudget(Date.parse('2026-01-01T10:00:00Z'));await acquireThaiwaterBudget(Date.parse('2026-01-01T10:59:59Z'));await expect(acquireThaiwaterBudget(Date.parse('2026-01-01T10:59:59Z'))).rejects.toMatchObject({status:429});await acquireThaiwaterBudget(Date.parse('2026-01-01T11:00:00Z'));});
-it('atomically counts concurrent attempts across SQL clients, resets a stale hour, and redacts DB errors',async()=>{state.db=new PGlite();try{await state.db.exec(await readFile(new URL('../../migrations/004_thaiwater_api_budget.sql',import.meta.url),'utf8'));vi.stubEnv('DATABASE_URL','postgres://test');vi.stubEnv('THAIWATER_UPSTREAM_HOURLY_BUDGET','2');const settled=await Promise.allSettled(Array.from({length:5},()=>acquireThaiwaterBudget()));expect(settled.filter(r=>r.status==='fulfilled')).toHaveLength(2);expect(settled.filter(r=>r.status==='rejected'&&(r.reason as ThaiwaterBudgetError).status===429)).toHaveLength(3);await state.db.exec("UPDATE thaiwater_api_budget SET window_start = date_trunc('hour',now()) - interval '1 hour'");await acquireThaiwaterBudget();state.broken=true;await expect(acquireThaiwaterBudget()).rejects.toMatchObject({status:503,message:expect.not.stringContaining('secret=')});}finally{await state.db.close();state.db=null;}});
+afterEach(()=>vi.unstubAllEnvs());
+it('bounds concurrent credentialed requests per process without database configuration',async()=>{
+ vi.stubEnv('DATABASE_URL','');vi.stubEnv('THAIWATER_SINGLE_INSTANCE','');vi.stubEnv('THAIWATER_UPSTREAM_HOURLY_BUDGET','2');
+ const hour=Date.parse('2031-01-01T10:00:00Z');
+ const results=await Promise.allSettled(Array.from({length:5},()=>acquireThaiwaterBudget(hour)));
+ expect(results.filter(r=>r.status==='fulfilled')).toHaveLength(2);
+ expect(results.filter(r=>r.status==='rejected'&&(r.reason as ThaiwaterBudgetError).status===429)).toHaveLength(3);
+ await acquireThaiwaterBudget(hour+3600000);
+});
+it('does not permit invalid configuration to raise the conservative default cap',async()=>{
+ vi.stubEnv('THAIWATER_UPSTREAM_HOURLY_BUDGET','Infinity');const hour=Date.parse('2032-01-01T10:00:00Z');
+ for(let i=0;i<30;i++)await acquireThaiwaterBudget(hour);
+ await expect(acquireThaiwaterBudget(hour)).rejects.toMatchObject({status:429});
+});

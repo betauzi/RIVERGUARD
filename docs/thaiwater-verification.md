@@ -1,36 +1,23 @@
-# ThaiWater verification report
+# ThaiWater — สถานะการตรวจสอบรุ่นไม่ใช้ฐานข้อมูล
 
-Local verification only; no Git push/deployment or remote PostgreSQL is claimed. See `thaiwater-implementation.md` for complete architecture, routes, official URLs, environment and deployment requirements.
+ผลทดสอบเก่าของรุ่น PostgreSQL/PGlite และจำนวนสถานี ณ วันที่ 5 ธ.ค. 2026 เป็น **หลักฐานย้อนหลังของโค้ดคนละรุ่น** ไม่ใช่ผลยืนยันรุ่น no-DB นี้ และไม่ยืนยันว่า Vercel deploy โค้ดใหม่แล้ว
 
-## Executed gates
+## เกณฑ์ตรวจรุ่นปัจจุบัน
 
-- `npm test`: 135 tests passed across 32 test files before addition of explicitly gated real-source persistence smoke. Covers original application behavior, parser/schema/time/units, stale state, failures, authorization, SQL atomic budgets, cross-instance metadata ordering, fallback-version isolation and deduplication. Final rerun: 135 passed, 1 intentionally gated live-source test skipped in the default offline suite; that live test was separately executed and passed against the real source.
-- `npx tsc --noEmit`: passed.
-- `npm run build`: production compilation/typecheck/static generation passed; station page plus water quality/level/discharge/history/status/cron routes present.
-- `TEST_BASE_URL=http://localhost:3126 node scripts/verify-thaiwater.cjs`: passed against a production-mode local server accessing actual current ThaiWater APIs. Local runtime temporarily used the official website guest header, never persisted; this does not authorize third-party production reuse. Explicit non-Vercel single-process request budget used; no production shared DB bypass.
-- `TEST_BASE_URL=http://localhost:3126 node scripts/verify-thaiwater-ui.cjs`: passed at widths 390 and 1440; filters, station details, provider-backed history chart and station permalink; no page errors or horizontal overflow. DOM/geometry checks, not a claim of human visual review.
-- `TEST_BASE_URL=http://localhost:3126 npx vitest run scripts/live-thaiwater-persistence.test.ts`: passed using 84 actual stations, 263 actual latest observations and 67 actual historical salinity observations. Real normalized values inserted into PostgreSQL-compatible PGlite engine via production adapter, reinserted, read back; no duplicates and original first receipt preserved. Not a remote managed PostgreSQL/Supabase test.
-- `npm run db:migrate` without a connection: exited 1 with `DATABASE_URL is required; no migration was applied`, as intended. No remote migration was fabricated.
-- `git diff --check`: passed; Git reports line-ending notices only. Local changed/new text scan found no hardcoded credential values.
+1. `npm test`, `npx tsc --noEmit`, `npm run build` และ `git diff --check`
+2. รัน Next production local โดยไม่ตั้ง `DATABASE_URL` และตั้ง `VERCEL=1` จำลอง environment flag แล้วตรวจ `/api/water-quality/latest`, `/api/water-level`, `/api/water-discharge`, `/api/data-status`, `/api/water-quality/history` — ห้ามตีความเป็นการทดสอบ Vercel จริง
+3. Legacy quality ต้องได้ station/value/time จาก API จริงเมื่อเข้าถึงได้; current API ที่ไม่มี authorized key ต้องรายงาน unavailable ไม่สร้างข้อมูลระดับน้ำ/อัตราไหล/ประวัติ
+4. ทดสอบหน้าเว็บบน mobile/desktop ว่ากดหมวด/สถานีได้ แสดงแหล่งอ้างอิงและลิงก์ผลแล็บ โดยไม่แสดงคำว่า “ปลอดภัย” จากโทรมาตร
+5. ต้องตรวจ URL Vercel **หลังผู้ใช้ push/deploy** อีกครั้ง: build local หรือ status ของ deployment เก่าไม่ใช่การยืนยัน deployed release
 
-## Real API snapshot
+## ผลที่ตรวจได้ในเครื่อง (6 ธ.ค. 2026)
 
-API smoke checked at `2026-12-05T15:09:32.332Z` (Asia/Bangkok display handled by UI):
+- `npm test`: 115 ผ่านใน 30 ไฟล์; `npx tsc --noEmit`, `npm run build`, `git diff --check`: ผ่าน (Git แจ้งเตือน LF/CRLF แต่ไม่มี whitespace error)
+- Next production local ไม่มี DB: `/api/water-quality` HTTP 200 แสดง ThaiWater legacy 82 สถานี ณ รอบทดสอบ; `/api/data-status` HTTP 200 ระบุ `database.configured=false`. เมื่อไม่มี authorized v2 key ระดับน้ำ/อัตราไหลไม่ถูกเติมข้อมูลปลอม
+- `/api/research-lab` HTTP 200 จาก [AI-CARE JSON](https://ai-care.quickinclass.com/map/data/mike/pcd-kok-points.json): 15 สถานี KK, 1,094 รายการพารามิเตอร์, `lod` Mn 22 รายการ (ค่าตรวจพบเป็น null ไม่เดาขีดรายงาน); รายละเอียด [ai-care-source.md](ai-care-source.md)
+- Browser local เปิดหน้าแรกและแท็บผลตรวจได้; ตัวกรอง AI-CARE KK02 แสดง 95 รายการจาก 1,094; ตารางแยกจาก Zenodo และแสดงลิงก์ต้นทาง
+- ไม่ได้ตั้ง `VERCEL=1` ในรอบนี้, ไม่ได้ทดสอบ current v2 ด้วย key ที่ได้รับอนุญาต, และไม่ได้ push/deploy Vercel
 
-| Category | Normalized stations shown | Observations returned | Province names represented | Latest valid source observation |
-|---|---:|---:|---:|---|
-| Current quality | 84 | 263 | 45 | 2026-12-05T15:00:00Z |
-| Current level | 857 | 857 | 77 | 2026-12-05T14:50:00Z |
-| Current discharge (stations with actual discharge) | 260 | 520 (level + discharge) | 57 | 2026-12-05T14:00:00Z |
+## ข้อจำกัดของหลักฐาน
 
-Counts change with upstream updates. Raw discharge map had additional stations with null discharge; they are not counted as stations with a flow measurement. Recent source time is not an uptime/live or quality certificate. 70/84 quality stations exceeded the configured application 180-minute display threshold at this fetch; 14 were UNKNOWN and none were labeled LIVE. API returns retained future-dated upstream values flagged, excludes them from confirmed recency and does not rewrite them into current values.
-
-Other real graph checks exercised salinity (g/L), level (m MSL), and discharge (m³/s). Empty parameter data and null points are not synthesized. Current checked quality parameters: DO, pH, temperature, salinity. EC/turbidity missing from current verified map; not invented.
-
-## Security review and remaining gates
-
-Initial independent review identified public credentialed-proxy budgeting, cross-instance metadata regression, future-observation recency poisoning and fallback version mixing. Added focused SQL/pure tests and fixes; independent follow-up review found no remaining security/logic blockers in those four fixes and separately ran 41 focused tests across seven files successfully. Migrations 003/004 must be applied before those database protections can be relied on. Shared request budgets fail closed when database is not configured on Vercel.
-
-`npm audit --json` reported 9 dependency advisories (4 moderate, 3 high, 2 critical) across the existing Next/Zod/Vitest/transitive toolchain. Suggested remediation includes major upgrades. This integration does not silently perform a framework/test-framework major upgrade; dependency security remediation is a remaining release consideration, not a passed security audit.
-
-Not verified: authorized production key/redistribution terms, actual provider polling quota/cadence, remote PostgreSQL/Supabase connection, Vercel runtime/current-source access, hosted cron success or an all-station historical backfill. Scheduled sync is latest-only; verified history is queried/persisted on demand. Official-standard compliance cannot be assigned to waterbodies without class/method evidence; no drinking-water or contamination claims are made.
+API legacy ให้เฉพาะคุณภาพน้ำและไม่รับรองว่าครอบคลุมทุกแห่ง; current v2 ต้องได้สิทธิ์คีย์ฝั่ง server และยืนยันข้อตกลงใช้งาน ไม่มีหลักฐาน API ผลตรวจสารพิษครบทุกพื้นที่ Zenodo เป็นผลตรวจทางแล็บเฉพาะสถานี/รอบ/ชนิดตัวอย่าง และไม่มีพิกัดยืนยันสำหรับผูกกับบ้านของผู้ใช้ คำว่าไม่มีข้อมูลหรือค่าปกติของ DO/pH ไม่ได้แปลว่าปลอดภัย

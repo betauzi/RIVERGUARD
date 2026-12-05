@@ -1,6 +1,6 @@
 # ThaiWater quality adapter
 
-> For the current full integration, shared request budget, migration runner and deployment requirements, see [thaiwater-implementation.md](thaiwater-implementation.md). This note describes the earlier adapter/persistence phase.
+> For the current database-free integration and deployment requirements, see [thaiwater-implementation.md](thaiwater-implementation.md). This note records an earlier adapter verification and is not a current coverage guarantee.
 
 RIVERGUARD reads `https://api-v3.thaiwater.net/api/v1/thaiwater30/provinces/waterquality?data_limit=200`, associated with https://www.thaiwater.net/en/map/basic/water-quality/overall/0.
 

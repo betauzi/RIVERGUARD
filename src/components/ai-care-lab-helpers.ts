@@ -1,0 +1,2 @@
+export type AICareLabRow={station:string;parameter:string;date:string;round:number;rawValue:string;numericValue:number|null;unit?:string;isCensored?:boolean};
+export function filterAICareRows<T extends AICareLabRow>(rows:T[],filter:{station:string;parameter:string}){return rows.filter(r=>(!filter.station||r.station===filter.station)&&(!filter.parameter||r.parameter===filter.parameter)).slice().sort((a,b)=>b.date.localeCompare(a.date)||b.round-a.round||a.station.localeCompare(b.station));}

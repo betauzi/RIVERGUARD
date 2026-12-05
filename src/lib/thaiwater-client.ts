@@ -29,6 +29,7 @@ export function createThaiwaterClient(load:()=>Promise<unknown>,now:()=>number=D
 const clients=new Map<string,ReturnType<typeof createThaiwaterClient>>();
 export function getThaiwaterSnapshot(category:ThaiwaterCategory='quality'){
  const version=configuredVersion();const key=`${version}:${category}`;
+ if(version==='v2'&&!process.env.THAIWATER_API_KEY)return Promise.resolve({stations:[],observations:[],checkedAt:new Date().toISOString(),lastSuccessAt:null,upstreamStatus:'failed' as const,error:'THAIWATER_API_KEY required for current ThaiWater API',fromCache:false});
  if(!clients.has(key))clients.set(key,createThaiwaterClient(async()=>{
   if(version==='v3'){if(category!=='quality')throw Error('Unverified legacy category; configure current API access');return fetchThaiwaterJson(THAIWATER_LEGACY_QUALITY);}
   const apiKey=process.env.THAIWATER_API_KEY;if(!apiKey)throw Error('THAIWATER_API_KEY required for current ThaiWater API');

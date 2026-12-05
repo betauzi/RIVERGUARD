@@ -1,0 +1,9 @@
+import {describe,it,expect} from 'vitest';
+import {parseResearchLab} from './research-lab';
+
+describe('AI-CARE PCD-linked public table',()=>{
+ const sample={source:'กรมควบคุมมลพิษ (คพ.) รายงานผลตรวจคุณภาพน้ำแม่น้ำกก ครั้งที่ 1–24',note:'ค่าที่อยู่ใน lod = รายงานว่าต่ำกว่าค่าที่เครื่องวัดได้ (สารหนูและตะกั่ว 0.010 mg/L) ตัวเลขที่เก็บคือค่าขีดนั้น',stations:[{id:'KK02',km:10.97,obs:[{date:'2026-10-26',round:24,as:0.01,pb:0.01,lod:['as','pb'],ntu:64},{date:'2025-09-26',round:12,as:0.02,pb:0.012,mn:0.22,ntu:204}]}]};
+ it('separates detected and censored metals and reads manganese/turbidity from published fields',()=>{const data=parseResearchLab(sample);expect(data.rows).toHaveLength(7);expect(data.rows.find(r=>r.round===24&&r.parameter==='Arsenic')).toMatchObject({rawValue:'<0.010',numericValue:null,isCensored:true});expect(data.rows.find(r=>r.round===12&&r.parameter==='Manganese')).toMatchObject({numericValue:0.22,unit:'mg/L',isCensored:false});expect(data.rows.find(r=>r.round===24&&r.parameter==='Turbidity')).toMatchObject({numericValue:64,unit:'NTU'});expect(data.stations).toEqual([{id:'KK02',riverKm:10.97,observationCount:2}]);});
+ it('marks manganese LOD without guessing a reporting limit',()=>{const d=parseResearchLab({...sample,stations:[{id:'KK09',obs:[{date:'2026-10-26',round:24,mn:0.05,lod:['mn']}]}]});expect(d.rows[0]).toMatchObject({parameter:'Manganese',numericValue:null,isCensored:true,detectionLimit:null,sourceValue:0.05});expect(d.rows[0].rawValue).toContain('ไม่ทราบขีด');});
+ it('rejects unverified limit and nonnumeric values rather than treating model or invalid data as lab evidence',()=>{expect(()=>parseResearchLab({...sample,stations:[{...sample.stations[0],obs:[{date:'2026-10-26',round:24,as:0.02,lod:['as']}]}]})).toThrow();expect(()=>parseResearchLab({...sample,note:'unknown'})).toThrow();});
+});

@@ -1,90 +1,43 @@
-# ThaiWater integration — implemented scope and deployment
+# ThaiWater ใน RIVERGUARD — ไม่ใช้ฐานข้อมูล
 
-## Status
+RIVERGUARD เป็นเว็บ Next.js เดิมที่รวม **ข้อมูลจาก API ตามที่แหล่งเผยแพร่จริง** ไม่ได้วัดน้ำเองและไม่รับรองน้ำดื่มหรือความปลอดภัยของทุกพื้นที่ ข้อมูลที่ต้นทางไม่มีจะระบุว่าไม่มี ไม่แทนด้วยค่า/สถานีจำลอง โค้ดอยู่ใน `E:\RIVERGUARD`; ผู้ใช้เป็นผู้ push/deploy เอง
 
-The existing Next.js project is extended; Zenodo/laboratory, IWIS/HII, assessment and LINE routes are retained. New code is in `src/lib/thaiwater-*`, `src/components/WaterMonitoring.tsx`, new water routes and `/stations/[id]`. The original map stays available separately. No synthetic stations or measurements are emitted by the new production adapter. Test fixtures are confined to test files.
+## ผู้ใช้ดูอะไรได้
 
-**A working local current-API verification is not a deployed Vercel integration.** Production PostgreSQL, API authorization and a scheduled job have not been provisioned by this change. No Git commit/push is performed.
+- หน้าแรก: สถานีคุณภาพน้ำ ThaiWater ที่มีจริงพร้อมพิกัด/ชื่อจังหวัด/พารามิเตอร์/หน่วย/เวลาวัด/เวลาที่เซิร์ฟเวอร์ตรวจข้อมูลและลิงก์ต้นทาง แยกหมวดระดับน้ำและอัตราการไหล; ตัวกรองและหน้ารายละเอียดสถานี
+- ผลแล็บ: สารหนู ตะกั่ว แมงกานีสและความขุ่นจากชุด [Zenodo / PCD compilation](https://zenodo.org/records/23330747) พร้อมสถานี ชนิดตัวอย่าง ค่าต้นฉบับ หน่วยและช่วงเก็บตัวอย่าง; ค่า `<` คือค่าต่ำกว่าขีดรายงาน ไม่ใช่ศูนย์ ผลน้ำและตะกอนห้ามเทียบเกณฑ์สลับกัน ผลแล็บไม่มีพิกัดยืนยัน จึงไม่วางหมุดแทนสถานี ThaiWater
+- ผลตรวจเพิ่มเติม: [AI-CARE JSON ที่ระบุว่าเรียบเรียงรายงาน คพ.](https://ai-care.quickinclass.com/map/data/mike/pcd-kok-points.json) เฉพาะ 15 สถานี KK ในชุดแม่น้ำกกที่เผยแพร่; แสดงเป็นตารางแยกจาก Zenodo พร้อมวันเก็บ รอบ หน่วย และสถานะต่ำกว่าขีดรายงาน ยังไม่ได้เทียบรายงาน คพ. ต้นฉบับครบทุกแถว ไม่ใช่ค่าแบบจำลอง MIKE+ หรือการรับรองความปลอดภัย ดู [บันทึกสำรวจ AI-CARE](ai-care-source.md)
+- API/แผนที่ HII/IWIS, MWA, LINE และการประเมินเดิมยังอยู่; ข้อมูลต่างประเภทไม่ถูกรวมเป็นผลตรวจสารพิษ
 
-## Verified official HTTP sources
+## เส้นทางข้อมูล
 
-| Purpose | Actual endpoint | Access | Tested schema |
-|---|---|---|---|
-| Legacy latest quality (default fallback) | `https://api-v3.thaiwater.net/api/v1/thaiwater30/provinces/waterquality?data_limit=200` | No key observed | `data.result`, `data.data[]` |
-| Current quality map | `https://twa-api-public.thaiwater.net/v2/waterquality` | `x-api-key` | province-keyed GeoJSON FeatureCollections |
-| Current water level map | `https://twa-api-public.thaiwater.net/v2/waterlevel` | `x-api-key` | province-keyed GeoJSON FeatureCollections |
-| Current discharge map | `https://twa-api-public.thaiwater.net/v2/waterlevel-discharge` | `x-api-key` | same; `waterlevelDischarge` can be null |
-| Quality history | `https://twa-api-public.thaiwater.net/data/platform/v1/public/waterquality/graph` | `x-api-key` | `data[]` with `datetime`, `value`; unit in `graphMetadata` |
-| Level/discharge history | `https://twa-api-public.thaiwater.net/data/platform/v1/public/water_level/graph` | `x-api-key` | `data[]`, units in `graphMetadata` |
+```text
+ThaiWater / HII / IWIS / Zenodo / MWA API
+       ↓ ดึงผ่าน backend ตามคำขอ + timeout/ตรวจรูปแบบ
+แคชหน่วยความจำต่อ instance (ไม่เขียน DB/ดิสก์)
+       ↓ รักษาเวลา หน่วย แหล่งที่มา และสถานะล้มเหลว
+RIVERGUARD API → แผนที่ / ตาราง / กราฟ / ผลแล็บ
+```
 
-Graph query fields observed from official frontend and responses: `stationId`, `measurementName`, `startDatetime`, `endDatetime`, `graphType=hourly`. Names verified: quality `do`, `ph`, `temp`, `salinity`; hydrology `waterlevel_msl`, `discharge`. Adapter accepts bounded UTC ISO8601 inputs and renders Asia/Bangkok. Only request parameters that actually occur in station metadata. Missing/null graph points are not interpolated; chart lines break at provider-null timestamps and large gaps. Requests are bounded to 31 days and 500 returned observations. Supported date span is an application limit, **not proof of provider retention**.
+API ThaiWater ที่ตรวจ: [เว็บไซต์ ThaiWater](https://www.thaiwater.net/), [มาตรฐานข้อมูล](https://standard.thaiwater.net/) (ไม่ใช่สัญญา endpoint), current map `https://twa-api-public.thaiwater.net/v2/waterquality`, `/v2/waterlevel`, `/v2/waterlevel-discharge` และ graph API ของเว็บไซต์; ชุด legacy ที่ไม่ต้องใช้ key ณ รอบที่ตรวจ `https://api-v3.thaiwater.net/api/v1/thaiwater30/provinces/waterquality?data_limit=200` ให้เฉพาะคุณภาพน้ำ และ **ไม่รับประกันว่าครบทุกสถานี** ดูรายละเอียดการตรวจจริงที่ `docs/thaiwater-api-research.md`
 
-No-header current API probes returned 401. The public website supplied a guest header during local research; its value was used only transiently, never committed or written to environment files. A website-visible guest key is not a grant for third-party production reuse. Obtain an authorized key, permitted scope, redistribution terms and limits from ThaiWater/HII via official contact channels; enter it into the hosting secret store, never into chat or `NEXT_PUBLIC_*`.
+## ตั้งค่าและ deploy
 
-`https://standard.thaiwater.net/` was accessible and describes data interchange standards; it is not treated as a working endpoint catalog. See `thaiwater-api-research.md` and source evidence artifacts for discovery details. No documented production rate limit, authoritative update cadence, historical retention guarantee, station uptime SLA, or blanket redistribution license was verified. No global pagination contract was verified; the legacy `data_limit=200` request is not a completeness guarantee. CORS permits `*` in checked current HTTP responses, but all application access remains server-side to protect secrets and control requests.
+```bash
+npm install
+npm test
+npm run build
+npm run dev
+```
 
-## Actual parameters and coverage
+ค่าเริ่มต้น `THAIWATER_API_VERSION=v3` ใช้ legacy quality ที่เข้าถึงได้โดยไม่ต้องตั้ง DB ส่วนระดับน้ำ/อัตราไหลและกราฟย้อนหลังจาก current v2 ต้องได้รับ **สิทธิ์ใช้งานและ `THAIWATER_API_KEY` จาก ThaiWater/HII** แล้วตั้งค่า server-only พร้อม `THAIWATER_API_VERSION=v2` ใน Vercel; อย่าใส่คีย์ใน frontend, chat หรือ `NEXT_PUBLIC_*`. เว็บที่แสดง guest key ไม่เท่ากับสิทธิ์นำไปเผยแพร่ใน production ติดต่อผู้ให้บริการเพื่อยืนยันขอบเขต/quota/การนำข้อมูลไปใช้ต่อก่อนตั้งค่า ระบบไม่ต้องการ `DATABASE_URL`, Supabase, SQL migration หรือ cron สำหรับเปิดเว็บ ผู้ใช้ต้อง push/deploy เอง แล้วตรวจ URL ที่ deploy จริงอีกครั้ง; local build ไม่ใช่หลักฐานว่า Vercel อัปเดตแล้ว
 
-Current quality snapshot includes DO (mg/L), pH (pH scale), temperature (°C), salinity (g/L). Not every station has all values. EC and turbidity were not verified in these responses and are not invented or plotted. Legacy quality can additionally expose conductivity and TDS; their presence depends on that source/version. Hydrology includes water level in m MSL and discharge in m³/s; never derive discharge from water level.
+Backend แคชในหน่วยความจำและ coalesce คำขอ; instance serverless คนละตัวไม่มีแคชร่วมกัน หากต้นทางล้มเหลวหลัง instance ใหม่เริ่มทำงานอาจไม่มีข้อมูลเก่าให้แสดง; การดึงล่าสุดไม่ได้สร้างประวัติถาวร กราฟย้อนหลังอ่านจาก API ต้นทางเมื่อมีสิทธิ์และข้อมูลจริงเท่านั้น ไม่มีการเติมจุดหายไป ไม่มีแผน scheduled ingestion อัตโนมัติที่รับประกันความถี่ต้นทาง ข้อจำกัดจำนวนคำขอภายใน instance ไม่ใช่ quota ผู้ให้บริการและ **ไม่ใช่การจำกัดทั่วทุก Vercel instance**; ต้องจัดการสิทธิ์และ rate-limit ที่ขอบระบบก่อนเปิด key กับปริมาณผู้ใช้สูง
 
-Local verification snapshots initially returned 84 quality stations, 858 normalized level stations and 362 discharge stations (including stations whose discharge is null); numbers vary by fetch and are recorded by the verification scripts. Raw counts and normalized valid-coordinate counts can differ; check per-response metrics instead of assuming station totals are fixed. Quality coverage in Chiang Rai was empty in the checked source; four medium dams there are not substituted as quality stations. No map coverage is a water-safety certificate.
+## คำว่า “แถวไหนปลอดภัย”
 
-## Freshness and analysis
+ยังระบุพื้นที่ปลอดภัยทั่วประเทศไม่ได้: ThaiWater DO/pH/ความเค็ม/อุณหภูมิเป็นโทรมาตร **ไม่ใช่ผลตรวจสารพิษ**, ผลแล็บครอบคลุมเฉพาะสถานี/รอบ/ชนิดตัวอย่างที่เผยแพร่และไม่มีพิกัดที่ยืนยันสำหรับผูกกับตำแหน่งผู้ใช้ สถานีใกล้ ≠ ตัวอย่างน้ำที่จุดผู้ใช้ ค่าไม่เกินเกณฑ์ที่คัดกรอง ≠ น้ำใช้ได้ทุกวัตถุประสงค์ ต้องมีผลแล็บสารเป้าหมายในน้ำ ณ จุด/ช่วงเวลาที่เกี่ยวข้อง เกณฑ์ทางการที่ตรงชนิดน้ำ/การใช้งาน และการประเมินจากหน่วยงานที่รับผิดชอบ; ความไม่มีข้อมูล/คำเตือนไม่ใช่หลักฐานความปลอดภัย
 
-Source local timestamps without offsets are interpreted as Asia/Bangkok and normalized to UTC. Original observation time and HTTP receipt/check time are separate. Future-dated readings are retained with a quality flag, excluded from confirmed recency, and never silently rewritten. INVALID units, missing timestamp/coordinates, null/sentinel values and malformed payloads do not produce invented measurements.
+## ข้อจำกัดที่ยังต้องยืนยัน
 
-- `LIVE`: deliberately not emitted because authoritative near-real-time cadence was not verified.
-- `UNKNOWN`: otherwise recent data whose freshness cannot be certified.
-- `DELAYED`: observation exceeds configured application-age threshold.
-- `OFFLINE`: fetch failed; retained data still shows its original observation time.
-- `HISTORICAL`: archived/chart observations.
-
-The default `THAIWATER_FRESHNESS_MINUTES=180` is an application display threshold, not provider cadence. Cached data never acquires a fabricated newer observation time. The five requested alert categories are represented but Warning/Critical must not be fabricated without applicable evidence. Current automatic detection can request Monitoring for suspect pH/sensor values and large historical change, but this is **not** proof of pollution or statutory noncompliance. DO class criteria use percentile/method/water-class restrictions; isolated telemetry cannot certify compliance. No class mapping is assigned without an official waterbody determination. Where applicable criterion/class is missing, status is `Insufficient Data`/`Insufficient standard data`. See `thaiwater-analysis-references.md` for official PCD sources and assessment restrictions. Drinking-water safety is never inferred.
-
-## PostgreSQL / Supabase
-
-New production dependency: `pg`; dev tests use PostgreSQL-compatible PGlite SQL engine. Set `DATABASE_URL` to an actual PostgreSQL/Supabase pooler connection string. Server-only environment, no service key/client database access. Default driver TLS verification is retained; supply a trusted CA if the hosting connection requires one, never disable certificate verification.
-
-Run `npm run db:migrate` **after securely configuring DATABASE_URL in the shell**. Migration runner applies the migration SQL files transactionally/idempotently. The migration names use a ThaiWater prefix to avoid overwriting existing laboratory schemas:
-
-- `thaiwater_stations` = requested water_stations
-- `thaiwater_observations` = requested water_observations
-- `thaiwater_sync_logs` = requested data_sync_logs
-- `thaiwater_snapshot_state` = retained last-fetch state
-
-Station identity is version + category + provider station ID; level/discharge share canonical hydrology identity. Observation uniqueness is `(station_id, parameter, observed_at, source)`; original first receipt is retained on repeated ingestion. Coordinates, units, UTC timestamps, source/provenance, original values and quality flags persist. Indexes cover station/parameter/time and province. RLS is enabled with no public policies and no anonymous grants. Server runtime must use a role with appropriate restricted backend access.
-
-Migrations also add created/updated metadata and monotonically ordered station/snapshot metadata; late-arriving older syncs cannot replace newer metadata. Actual SQL migration, deduplication, rollback and fallback are exercised in PGlite tests, not a fabricated API/DB response. **A live remote PostgreSQL connection, production DB provisioning and production cron execution are not verified in this environment.**
-
-Without a configured DB, live credential-free legacy quality still works; no persistent local history is claimed. Current authenticated public proxy calls require the shared database request budget. A single-process local/self-host test may explicitly opt into `THAIWATER_SINGLE_INSTANCE=true` when not on Vercel; this is not a Vercel workaround. The budget is an application safeguard (default 30 credentialed upstream attempts/hour), not a discovered provider quota. DB failures fail closed for credentialed calls; existing retained/cached data remains labeled.
-
-## API routes and compatibility
-
-- `GET /api/stations?source=thaiwater` (existing no-source Zenodo shape remains unchanged)
-- `GET /api/stations/[id]` supports existing lab IDs and canonical `thaiwater:...` IDs
-- `GET /api/water-quality` and `/api/water-quality/latest`
-- `GET /api/water-quality/history?station_id=...&parameter=...&start_date=...&end_date=...&limit=...`
-- `GET /api/water-level`
-- `GET /api/water-discharge`
-- `GET /api/data-status` (policy, database state, logs; does not force all source fetches)
-- `POST /api/admin/sync/thaiwater`, `GET /api/cron/thaiwater`
-
-Latest filters: `province` (exact source province name), `station_id`, `parameter`, `limit`. Date filters belong to history; latest requests with dates return 400 rather than pretending to retrieve older data. Invalid or unsupported query parameters return 400. Station/latest payloads retain source time, source URL, check/success time, limitations and error state. Credentials/raw connection errors are never returned. History fallback merges only real DB points, never fills missing times with synthesized values.
-
-## Synchronization and Vercel deployment
-
-1. Keep the existing project and Vercel root `E:\RIVERGUARD`; user pushes to Git themselves.
-2. Configure server `DATABASE_URL`, `THAIWATER_API_VERSION=v2`, authorized `THAIWATER_API_KEY`, and a high-entropy `CRON_SECRET` (at least 24 characters). Optional freshness/cache thresholds and the app request budget are described in `.env.example`/source; timeouts and retries are bounded in the client.
-3. Run migrations and verify `/api/data-status`; do not claim history persistence merely because the page renders.
-4. Verify latest endpoints and station/history responses on Vercel itself, not only locally. Without current API access, legacy quality remains an explicit limited alternative, not fabricated level/discharge/history.
-5. Obtain provider cadence/quota first. Then explicitly set `THAIWATER_SYNC_ENABLED=true` and `THAIWATER_PROVIDER_MIN_INTERVAL_MINUTES` (application minimum 15 minutes); cron refuses to run without operator configuration and database. These are operator-confirmed values, never defaults asserted as official limits.
-6. Configure a Vercel Cron or external scheduler to call `/api/cron/thaiwater` with `Authorization: Bearer <CRON_SECRET>` at the approved interval. No new cron schedule is activated automatically. Plan frequency/runtime limits apply; cron is not a guarantee of real-time data. Keep existing unrelated cron behavior intact.
-7. Sync acquires a PostgreSQL advisory lock, checks last attempts to avoid overlapping/rate-too-soon jobs, fetches metadata/latest categories, persists normalized actual observations and logs. History is loaded and persisted on demand through verified graph endpoints, not by an automatic all-station historical backfill; **do not interpret latest polling as a complete historical backfill**. Source failures do not delete retained data. Partial success is reported and logged.
-
-Browser refresh is manual; source fetches use bounded process cache and retry with backoff. Serverless process cache is not durable or a globally shared provider quota. Shared SQL request budgets cover credentialed upstream attempts including retries. No sample `vercel.json` frequency is promoted as an official polling recommendation.
-
-## Verification artifacts
-
-Run `npm test`, `npm run build`, `TEST_BASE_URL=http://localhost:<port> node scripts/verify-thaiwater.cjs` and `node scripts/verify-thaiwater-ui.cjs` (same base variable). API smoke covers quality/level/discharge, timestamps, coordinates, units, real history, error 400/401/503/404 and legacy compatibility. UI smoke covers 390px and 1440px, filters, map marker labels, station details, history, station permalink, browser errors, and horizontal overflow. Artifacts under `artifacts/` are local verification outputs and ignored by Git. No screenshot-based visual judgment is claimed; DOM, browser errors and geometry were exercised.
-
-Known remaining deployment requirements: authorized production API access/terms, remote DB credentials/provisioning, approved polling cadence and actual Vercel verification. CCTV/reservoir endpoints are not integrated into quality because they do not provide the requested chemistry evidence.
+สิทธิ์ API v2 production, ข้อตกลงนำข้อมูลไปใช้ต่อ, quota/cadence, ความครอบคลุมสถานีและชุดสารพิษทั่วประเทศ ยังไม่ยืนยันจากผู้ให้บริการ คำว่า UNKNOWN/DELAYED/OFFLINE อธิบายเวลาและการเข้าถึงข้อมูล ไม่ใช่ระดับสารพิษ การตรวจผลหลัง deploy เป็นงานแยกต่างหาก

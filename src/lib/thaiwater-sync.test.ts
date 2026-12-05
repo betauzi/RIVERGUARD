@@ -1,6 +1,0 @@
-import {it,expect,vi,afterEach} from 'vitest';vi.mock('server-only',()=>({}));
-const state=vi.hoisted(()=>({configured:false,lock:vi.fn(async(fn:()=>Promise<unknown>)=>({acquired:true,value:await fn()}))}));vi.mock('./thaiwater-db',()=>({databaseConfigured:()=>state.configured,withWaterSyncLock:state.lock,readWaterSyncLogs:vi.fn(async()=>[])}));
-vi.mock('./thaiwater-service',()=>({getWaterDashboard:vi.fn(async()=>({upstreamStatus:'ok',observations:[],stations:[],storage:{status:'connected'}}))}));
-import {runScheduledWaterSync} from './thaiwater-sync';afterEach(()=>{vi.unstubAllEnvs();state.configured=false;state.lock.mockClear()});
-it('does not enable polling without provider-approved interval and database',async()=>{const r=await runScheduledWaterSync();expect(r.status).toBe('disabled');expect(state.lock).not.toHaveBeenCalled();vi.stubEnv('THAIWATER_SYNC_ENABLED','true');const noDb=await runScheduledWaterSync();expect(noDb.status).toBe('disabled')});
-it('uses a cross-instance lock only when explicit prerequisites exist',async()=>{state.configured=true;vi.stubEnv('THAIWATER_SYNC_ENABLED','true');vi.stubEnv('THAIWATER_PROVIDER_MIN_INTERVAL_MINUTES','60');const r=await runScheduledWaterSync();expect(r.status).toBe('ok');expect(state.lock).toHaveBeenCalledTimes(1)});

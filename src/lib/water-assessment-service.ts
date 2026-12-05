@@ -6,7 +6,8 @@ export async function assessLocation(input:{latitude:number;longitude:number;pur
  const valid=locationInput.parse(input);const snapshot=await getQualityMonitoring();const report=buildLocationAssessment(valid,snapshot.stations);
  const source=snapshot.sources.find(s=>s.id==='iwis');
  if(!source||source.status!=='ok')report.limitations.unshift('ดึง IWIS รอบล่าสุดไม่สำเร็จ รายการเดิมถ้ามีเป็นแคชชั่วคราว ไม่ใช่ข้อมูลใหม่');
- return {...report,sourceChecks:source?[{name:'IWIS',status:source.status,checkedAt:source.checkedAt}]:[]};
+ for(const s of snapshot.sources)if(s.id!=='iwis'&&s.status!=='ok')report.limitations.unshift(`ดึง ${s.name} รอบล่าสุดไม่สำเร็จ รายการเดิมถ้ามีไม่ใช่ข้อมูลใหม่`);
+ return {...report,sourceChecks:snapshot.sources.map(s=>({name:s.name||s.id,status:s.status,checkedAt:s.checkedAt}))};
 }
 export async function assessStation(station:string,purpose:Purpose){const data=await getDataset();if(!data.measurements.some(m=>m.station===station))throw Error('ไม่พบสถานีผลแล็บในชุดข้อมูลจริง');return buildStationAssessment(station,data.measurements,purpose)}
 export type AssessmentReport=ReturnType<typeof buildLocationAssessment>|ReturnType<typeof buildStationAssessment>;

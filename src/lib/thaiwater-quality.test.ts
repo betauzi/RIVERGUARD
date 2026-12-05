@@ -1,0 +1,9 @@
+import {describe,it,expect} from 'vitest';
+import {parseThaiwaterQuality,THAIWATER_QUALITY_URL} from './thaiwater-quality';
+const row={waterquality_id:140,waterquality_datetime:'2026-12-05 20:20',waterquality_do:0,waterquality_ph:null,waterquality_salinity:0.23,waterquality_temp:29.7,waterquality_status:'ปกติ',waterquality_station:{waterquality_station_name:{th:'ป่าโมก'},waterquality_station_lat:14.45025,waterquality_station_long:100.46032,province_name:{th:'อ่างทอง'},river_name:'แม่น้ำเจ้าพระยา',agency_shortname:{en:'PCD'}}};
+describe('ThaiWater quality map',()=>{
+ it('parses live station values including numeric zero and never inherits source safe color',()=>{const s=parseThaiwaterQuality({data:{result:'OK',data:[row]}},'2026-12-05T13:30:00Z');expect(s).toHaveLength(1);expect(s[0]).toMatchObject({id:'thaiwater:140',kind:'quality',severity:'information',latitude:14.45025,longitude:100.46032,observedAt:'2026-12-05T20:20:00+07:00'});expect(s[0].values).toContainEqual(expect.objectContaining({parameter:'ออกซิเจนละลาย (DO)',raw:'0',value:0,unit:'mg/L'}));expect(THAIWATER_QUALITY_URL).toContain('data_limit=200')});
+ it('keeps old observations visibly unknown, not fresh/safe',()=>{const s=parseThaiwaterQuality({data:{result:'OK',data:[{...row,waterquality_datetime:'2017-01-22 13:30'}]}},'2026-12-05T13:30:00Z');expect(s[0].severity).toBe('unknown')});
+ it('rejects malformed payload rather than treating it as successful empty dataset',()=>{expect(()=>parseThaiwaterQuality({data:{data:null}})).toThrow();expect(()=>parseThaiwaterQuality({data:{result:'ERROR',data:[]}})).toThrow()});
+ it('omits invalid locations and does not substitute missing station readings',()=>{const s=parseThaiwaterQuality({data:{result:'OK',data:[{...row,waterquality_station:{...row.waterquality_station,waterquality_station_lat:null}}]}},'2026-12-05T13:30:00Z');expect(s).toEqual([])});
+});

@@ -20,3 +20,21 @@ it('Vercel works without storage credentials, caches briefly and fetches updated
  const updated=await getMonitoring();expect(updated.stations[0].values[0].value).toBe(2);expect(fetcher.mock.calls.length).toBeGreaterThan(calls);
  vi.useRealTimers();vi.unstubAllEnvs();
 });
+it('shows ThaiWater quality separately if IWIS is blocked, without pretending it is IWIS',async()=>{
+ vi.stubEnv('VERCEL','1');
+ const fetcher=vi.fn(async(url:string)=>{
+  if(url.includes('mst-station-with-summary')||url.includes('notifications/search'))return {ok:false,status:403};
+  let data:any={};
+  if(url.endsWith('/api/data/stations'))data={stations:[]};
+  else if(url.endsWith('/api/master-gis'))data={stations:[],layers:[]};
+  else if(url.includes('package_show'))data={result:{resources:[{format:'API',url:'https://bigdata.mwa.co.th/fixture'}]}};
+  else if(url.includes('/provinces/waterquality?'))data={data:{result:'OK',data:[{waterquality_id:140,waterquality_datetime:'2026-12-05 20:20',waterquality_salinity:0.23,waterquality_station:{waterquality_station_name:{th:'ป่าโมก'},waterquality_station_lat:14.45025,waterquality_station_long:100.46032,province_name:{th:'อ่างทอง'},river_name:'แม่น้ำเจ้าพระยา'}}]}};
+  return {ok:true,json:async()=>data};
+ });vi.stubGlobal('fetch',fetcher);
+ const {getMonitoring}=await import('./monitoring');const report=await getMonitoring();
+ expect(report.sources.find(s=>s.id==='iwis')?.status).toBe('failed');
+ expect(report.sources.find(s=>s.id==='thaiwater')?.status).toBe('ok');
+ expect(report.stations.map(s=>s.id)).toEqual(['thaiwater:140']);
+ expect(report.stations[0].source).toContain('ThaiWater');
+ vi.unstubAllEnvs();
+});
